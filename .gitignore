@@ -1,0 +1,10 @@
+.local/
+*.tmp
+*.bundle
+.env*
+.dev.vars*
+.company/
+.wrangler/
+node_modules/
+*.log
+*.private.*
