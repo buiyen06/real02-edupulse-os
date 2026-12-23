@@ -1,0 +1,5 @@
+{
+ "name":"real02-edupulse-os","private":true,"type":"module",
+ "scripts":{"test":"node --test tests/local.test.mjs && node scripts/check.mjs","ui":"node tests/ui.mjs","dev":"wrangler dev"},
+ "devDependencies":{"@electric-sql/pglite":"0.6.3","playwright-core":"1.65.2","wrangler":"4.176.0"}
+}

@@ -1,0 +1,9 @@
+name = "real02-edupulse-os"
+main = "src/worker.js"
+compatibility_date = "2026-06-01"
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+[triggers]
+crons = ["* * * * *"]
