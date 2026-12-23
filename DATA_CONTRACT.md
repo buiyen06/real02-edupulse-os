@@ -55,6 +55,12 @@ Digest giả định 20h VN, khóa theo ngày hoặc UUID gửi tay. Claim nguy�
 - fact_snapshot gồm from, date, metrics và cash. ads_leads, ads_phones, ads_enrolled là mẫu số cho CPL, CPP, CPE. ads_net và spend là tử và mẫu ROAS. Tiền không hiện cho Sale. delta là tuần hiện tại trừ tuần trước, delta_pct lấy tuần trước làm gốc.
 - POST /api/revise đưa Draft hoặc Audited về Draft, xóa kết quả cũ. GET /api/outbox trả tối đa 100 trạng thái cho CEO, ưu tiên uncertain. POST /api/reconcile nhận job và message_id đã kiểm chứng để chuyển sent, hoặc confirmed_absent=true để chốt failed. Không tự phát lại. workflow dùng auth.uid(). operate chỉ cho luồng tin cậy gồm kết quả kiểm định và bản tin do Worker tạo.
 
+## Bổ sung M3 từ migration 0010–0011 (CR-01 & CR-02)
+
+- Migration `0010_cr01_attribution.sql` bổ sung tăng tiến trên `enrollments`: `lead_owner_id`, `closing_sale_id`, `closing_branch`, `phone_captured_at`, `split_applied` và backfill toàn bộ đơn cũ không mất dữ liệu (giữ nguyên số đơn và tổng thực thu).
+- RPC `close_enrollment(order_id, lid, closer_id, closed_at)` (qua `POST /api/enroll`) hỗ trợ chốt đơn liên cơ sở (VD: `HN → HCM`) mà không thay đổi quyền PII của `leads.branch`. Cửa sổ 14 ngày (`336 giờ` bao gồm biên): khác Sale và trong `[phone_captured_at, phone_captured_at + 336h]` chia `40%` (`trunc(net * 0.4)`) cho `lead_owner_id` và phần còn lại (`net - owner_share`) cho `closing_sale_id` vào cột `split_credit`; cùng Sale, quá 1 giây hoặc thiếu `lead_owner_id` ghi nhận `100%` vào `self_closed`.
+- Migration `0011_cr02_perf.sql` bổ sung 9 Composite & Partial Indexes trên `payments`, `leads`, `enrollments`, `spend`, `capture_history` và tối ưu đẩy lọc thời gian trong `fact_snapshot()` đảm bảo hash kết quả trước và sau trùng khớp 100%.
+
 ## Kiểm thử độc lập
 
 Node.js 26 và Chrome. Cài npm install, chạy npm test và npm run ui. PGlite trong bộ nhớ chỉ phục vụ kiểm thử V1 tự động. Không trỏ kiểm thử local vào dữ liệu đã triển khai. BROWSER_CHANNEL cho phép chọn trình duyệt khác được Playwright hỗ trợ.

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/local.test.mjs tests/resilience.test.mjs tests/http.test.mjs tests/attribution-spec.test.mjs && node scripts/check.mjs",
+    "test": "node --test tests/local.test.mjs tests/resilience.test.mjs tests/http.test.mjs tests/attribution-spec.test.mjs tests/cr01.test.mjs && node scripts/check.mjs",
     "ui": "node tests/ui.mjs",
     "dev": "wrangler dev",
     "build": "node scripts/build.mjs",

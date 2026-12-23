@@ -67,5 +67,42 @@ test('Live sandbox Worker and Supabase REST boundaries',async t=>{
   }finally{await api('logout',{})}
  })
 })
-test.todo('CR-01 awaits V1 sandbox acceptance and incremental migration')
-test.todo('CR-02 awaits measured baseline and equivalent after-run')
+test('CR-01 live attribution columns and conservation of net revenue',async()=>{
+ assert.ok(ref&&db==='https://'+ref+'.supabase.co'&&/^https:\/\/edupulse-os\.[a-z0-9-]+\.workers\.dev$/.test(origin)&&apikey,
+ 'BLOCKED: provide dedicated sandbox environment')
+ const csrf={Origin:origin,'X-Edu-CSRF':'1'}
+ const session=await call(origin+'/api/login',csrf,{email:process.env.CEO_EMAIL,password:process.env.CEO_PASSWORD})
+ assert.equal(session.status,200)
+ const Cookie=session.headers.get('set-cookie').split(';')[0]
+ const api=(path,data)=>call(origin+'/api/'+path,{...csrf,Cookie},data)
+ try{
+  const f=await (await api('dashboard')).json()
+  const sales=f.metrics.filter(m=>m.kind==='sale')
+  assert.equal(sales.length,9)
+  assert.ok(sales.every(m=>typeof m.self_closed==='number'&&typeof m.split_credit==='number'&&m.total_credit===m.self_closed+m.split_credit))
+  const cashNet=f.cash.reduce((s,c)=>s+c.net,0)
+  const saleTotal=sales.reduce((s,m)=>s+m.total_credit,0)
+  assert.equal(saleTotal,cashNet)
+ }finally{await api('logout',{})}
+})
+test('CR-02 live dashboard latency p50/p95 over 20 sequential calls',async()=>{
+ assert.ok(ref&&db==='https://'+ref+'.supabase.co'&&/^https:\/\/edupulse-os\.[a-z0-9-]+\.workers\.dev$/.test(origin)&&apikey,
+ 'BLOCKED: provide dedicated sandbox environment')
+ const csrf={Origin:origin,'X-Edu-CSRF':'1'}
+ const session=await call(origin+'/api/login',csrf,{email:process.env.CEO_EMAIL,password:process.env.CEO_PASSWORD})
+ assert.equal(session.status,200)
+ const Cookie=session.headers.get('set-cookie').split(';')[0]
+ const api=(path,data)=>call(origin+'/api/'+path,{...csrf,Cookie},data)
+ try{
+  const times=[]
+  for(let i=0;i<20;i++){
+   const t0=performance.now()
+   const r=await api('dashboard')
+   assert.equal(r.status,200)
+   await r.json()
+   times.push(performance.now()-t0)
+  }
+  times.sort((a,b)=>a-b)
+  console.log({live_dashboard_p50_ms:Number(times[9].toFixed(1)),live_dashboard_p95_ms:Number(times[18].toFixed(1))})
+ }finally{await api('logout',{})}
+})

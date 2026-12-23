@@ -27,7 +27,8 @@ function home(){
   const rows=metrics.filter(x=>x.kind===kind)
   if(!rows.length)continue
   html+='<h2>'+title+'</h2>'+table(rows,{key:'Nhóm',leads:'Lead',phones:'SĐT',trials:'Hẹn',enrolled:'Đăng ký',phone_rate:'SĐT %',trial_rate:'Hẹn %',trial_close:'Chốt/hẹn %',close_rate:'Chốt/SĐT %',conversion:'Chốt/Lead %'})
-  html+=table(rows,{key:'Nhóm',minutes:'Phút phản hồi',week_now:'7 ngày qua',week_prior:'7 ngày trước',delta:'Chênh lệch',delta_pct:'Thay đổi %',direct_enrollments:'Trực tiếp'})
+  if(kind==='sale')html+=table(rows,{key:'Sale',self_closed:'Doanh số Tự chốt ₫',split_credit:'Đồng khai thác ₫',total_credit:'Tổng ghi nhận ₫',minutes:'Phút phản hồi',week_now:'7 ngày qua',week_prior:'7 ngày trước',delta:'Chênh lệch'})
+  else html+=table(rows,{key:'Nhóm',minutes:'Phút phản hồi',week_now:'7 ngày qua',week_prior:'7 ngày trước',delta:'Chênh lệch',delta_pct:'Thay đổi %',direct_enrollments:'Trực tiếp'})
   if(rows.some(x=>x.spend!=null||x.ads_net))html+=table(rows,{key:'Nhóm',ads_leads:'Lead Ads',ads_phones:'SĐT Ads',ads_enrolled:'Đăng ký Ads',ads_net:'Thực thu Ads ₫'})+table(rows,{key:'Nhóm',spend:'Chi Ads ₫',cpl:'CPL ₫',cpp:'CPP ₫',cpe:'CPE ₫',roas:'ROAS'})
  }
  if(cash)html+='<h2>Dòng tiền theo tháng · ₫</h2>'+table(cash,{month:'Tháng',branch:'Cơ sở',gross:'Thu',refund:'Hoàn',net:'Thực thu'})

@@ -90,6 +90,12 @@ export async function api(req,env){
   if(typeof tx!=='string'||typeof order_id!=='string'||!Number.isSafeInteger(vnd)||!vnd)throw new Failure(400)
   return json(await db.rpc('record_payment',{tx,order_id,vnd}))
  }
+ if(path==='enroll'){
+  allow('ceo','branch_manager','sales')
+  const {order_id,lead_id,closer_id,closed_at}=args
+  if(typeof order_id!=='string'||!Number.isSafeInteger(lead_id)||typeof closer_id!=='string')throw new Failure(400)
+  return json(await db.rpc('close_enrollment',{order_id,lid:lead_id,closer_id,closed_at:closed_at||null}))
+ }
  if(path==='lead'){
   allow('sales')
   await db.rpc('care',{lid:args.id,stage:args.status,memo:args.note,number_text:args.phone||null})
