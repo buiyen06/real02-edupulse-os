@@ -1,14 +1,17 @@
 import {digest} from './analyst.js'
 export async function deliver(env,rpc,id){
- if(!env.TELEGRAM_TOKEN||!env.TEST_CHAT_ID)return 'unconfigured'
+ const rawToken=env.TELEGRAM_TOKEN?.trim()||''
+ const token=rawToken.match(/\b\d{8,12}:[A-Za-z0-9_-]{30,50}\b/)?.[0]||rawToken.replace(/^[\s"'`\uFEFF]+|[\s"'`\uFEFF]+$/g,'').replace(/^bot/i,'')
+ const chatId=env.TEST_CHAT_ID?.replace(/^[\s"'`\uFEFF]+|[\s"'`\uFEFF]+$/g,'')
+ if(!token||!chatId)return 'unconfigured'
  const job=await rpc('delivery',{op:'claim',args:{id}})
  if(!job)return 'unclaimed'
  const args={id:job.id,attempts:job.attempts}
  let op='uncertain'
  try{
-  const r=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_TOKEN+'/sendMessage',{
+  const r=await fetch('https://api.telegram.org/bot'+token+'/sendMessage',{
    method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(8000),
-   body:JSON.stringify({chat_id:env.TEST_CHAT_ID,text:job.payload})
+   body:JSON.stringify({chat_id:chatId,text:job.payload})
   })
   const body=await r.json()
   if(r.ok&&body.ok&&body.result?.message_id){
