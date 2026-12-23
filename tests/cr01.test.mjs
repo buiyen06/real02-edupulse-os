@@ -115,4 +115,22 @@ test('CR-01 incremental migration preserves V1 data and splits 40/60 accurately'
  assert.equal(fSale.metrics.filter(m=>m.kind==='sale').length,1)
  assert.equal(fSale.metrics.find(m=>m.kind==='sale').split_credit,2000040)
  assert.ok(fSale.metrics.every(m=>m.spend===null))
+
+ // Security & negative refund split checks
+ await login(db,3)
+ await assert.rejects(one('select close_enrollment($1,$2,$3,$4)',['BAD-MKT',lSame,'HN1',iso(now)]),/permission|insufficient/i)
+ await login(db,2)
+ await assert.rejects(one('select close_enrollment($1,$2,$3,$4)',['BAD-SALE',lSame,'HCM1',iso(now)]),/permission|insufficient/i)
+ await login(db,1)
+ await assert.rejects(one('select close_enrollment($1,$2,$3,$4)',['BAD-BM',lSame,'HN1',iso(now)]),/permission|insufficient/i)
+ // HCM branch_manager can record payment (and partial refund) on cross-branch HN -> HCM order CR-EXACT
+ await one('select record_payment($1,$2,$3)',['cr-exact-ref','CR-EXACT',-1000001])
+ await login(db,0)
+ const f2=await facts(db)
+ const hn1After=f2.metrics.find(m=>m.kind==='sale'&&m.key==='HN1')
+ const hcm1After=f2.metrics.find(m=>m.kind==='sale'&&m.key==='HCM1')
+ // CR-EXACT net changed from 5,000,000 -> 3,999,999 (owner trunc(3999999*0.4)=1599999, closer=2400000)
+ assert.equal(hn1After.split_credit,2000040-(2000000-1599999))
+ assert.equal(hcm1After.split_credit,3000061-(3000000-2400000))
+ assert.equal(f2.metrics.filter(m=>m.kind==='sale').reduce((s,m)=>s+m.self_closed+m.split_credit,0),expectedNet-1000001)
 })
