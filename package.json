@@ -7,7 +7,7 @@
     "ui": "node tests/ui.mjs",
     "dev": "wrangler dev",
     "build": "node scripts/build.mjs",
-    "typecheck": "tsc --allowJs --checkJs --noEmit --target es2022 --module esnext --lib es2022,dom,dom.iterable src/worker.js public/app.js",
+    "typecheck": "tsc --allowJs --checkJs --noEmit --skipLibCheck --target es2022 --module esnext --lib es2022,dom,dom.iterable src/worker.js public/app.js",
     "test:native": "node tests/native.mjs"
   },
   "devDependencies": {

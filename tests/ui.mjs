@@ -13,8 +13,8 @@ try{
  }
  await db.close()
  const errors=[]
- for(const width of [390,1440]){
-  const page=await browser.newPage({viewport:{width,height:width===390?844:900}})
+ for(const [width,height] of [[390,844],[768,1024],[1440,900]]){
+  const page=await browser.newPage({viewport:{width,height}})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   let current

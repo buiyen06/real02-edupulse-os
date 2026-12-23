@@ -11,7 +11,7 @@ async function denied(r){
  assert.deepEqual(await r.json(),[])
 }
 test('Live sandbox Worker and Supabase REST boundaries',async t=>{
- assert.ok(ref&&db==='https://'+ref+'.supabase.co'&&/^https:\/\/real02-edupulse-os\.[a-z0-9-]+\.workers\.dev$/.test(origin)&&apikey,
+ assert.ok(ref&&db==='https://'+ref+'.supabase.co'&&/^https:\/\/edupulse-os\.[a-z0-9-]+\.workers\.dev$/.test(origin)&&apikey,
  'BLOCKED: provide dedicated sandbox environment')
  for(const role of roles)await t.test(role,async()=>{
   const prefix=role.toUpperCase()

@@ -3,6 +3,17 @@ import assert from 'node:assert/strict'
 import worker from '../src/worker.js'
 const origin='https://qa.test'
 const env={SUPABASE_URL:'https://db.test',SERVICE_KEY:'service',ANON_KEY:'anon',INGEST_KEY:'test'.repeat(8)}
+test('Unconfigured Worker keeps private endpoints unavailable',async t=>{
+ t.mock.method(globalThis,'fetch',async()=>{throw Error('unexpected outbound request')})
+ const call=path=>worker.fetch(new Request(origin+'/api/'+path),{})
+ assert.deepEqual(await (await call('session')).json(),{ready:false})
+ for(const path of ['dashboard','leads','payments','outbox']){
+  const response=await call(path)
+  assert.equal(response.status,503)
+  assert.match(response.headers.get('Cache-Control'),/no-store/)
+ }
+ assert.equal(globalThis.fetch.mock.callCount(),0)
+})
 const post=(path,data,headers={})=>worker.fetch(new Request(origin+'/api/'+path,{method:'POST',
  headers:{Origin:origin,'X-Edu-CSRF':'1',...headers},body:data instanceof Uint8Array||typeof data==='string'?data:JSON.stringify(data)}),env)
 test('Worker internal authentication, byte limits, UTF-8 and partial response',async t=>{

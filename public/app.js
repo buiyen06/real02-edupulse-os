@@ -136,4 +136,12 @@ document.addEventListener('click',e=>{
   await render()
  })
 })
-run(async()=>{if(await api('session'))await render();else login()})
+run(async()=>{
+ const session=await api('session')
+ if(session?.ready===false){
+  app.innerHTML='<section><h1>EduPulse OS</h1><p>Môi trường thử nghiệm đang chờ kết nối cơ sở dữ liệu. Đăng nhập và nhập liệu tạm khóa.</p></section>'
+  return
+ }
+ if(session)await render()
+ else login()
+})

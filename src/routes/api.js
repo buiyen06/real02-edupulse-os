@@ -15,7 +15,10 @@ export async function api(req,env){
  const url=new URL(req.url),path=url.pathname.slice(5)
  const post=req.method==='POST'
  if(!post&&req.method!=='GET')throw new Failure(405)
- if(!env.SUPABASE_URL||!env.ANON_KEY||!env.SERVICE_KEY)throw new Failure(503)
+ if(!env.SUPABASE_URL||!env.ANON_KEY||!env.SERVICE_KEY){
+  if(!post&&path==='session')return json({ready:false})
+  throw new Failure(503)
+ }
  const admin=repository(env,env.SERVICE_KEY)
  if(post&&['ingest/conversations','ingest/ad-spend'].includes(path)){
   await internal(req,env.INGEST_KEY)

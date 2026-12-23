@@ -1,4 +1,6 @@
-name = "real02-edupulse-os"
+name = "edupulse-os"
+workers_dev = true
+preview_urls = false
 main = "src/worker.js"
 compatibility_date = "2026-06-01"
 [assets]
