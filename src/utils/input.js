@@ -1,7 +1,9 @@
 import {Failure} from '../repositories/supabase.js'
 export async function input(req,csv=false){
- const text=await req.text()
- if(text.length>1000000)throw new Failure(413)
+ const bytes=await req.arrayBuffer()
+ if(bytes.byteLength>1000000)throw new Failure(413)
+ let text
+ try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{throw new Failure(400)}
  if(csv&&req.headers.get('content-type')?.startsWith('text/csv')){
   const [head,...lines]=text.trim().split(/\r?\n/)
   if(head!=='campaign_id,day,amount')throw new Failure(400)

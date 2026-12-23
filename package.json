@@ -1,5 +1,21 @@
 {
- "name":"real02-edupulse-os","private":true,"type":"module",
- "scripts":{"test":"node --test tests/local.test.mjs && node scripts/check.mjs","ui":"node tests/ui.mjs","dev":"wrangler dev"},
- "devDependencies":{"@electric-sql/pglite":"0.6.3","playwright-core":"1.65.2","wrangler":"4.176.0"}
+  "name": "real02-edupulse-os",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/local.test.mjs tests/resilience.test.mjs tests/http.test.mjs tests/attribution-spec.test.mjs && node scripts/check.mjs",
+    "ui": "node tests/ui.mjs",
+    "dev": "wrangler dev",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --allowJs --checkJs --noEmit --target es2022 --module esnext --lib es2022,dom,dom.iterable src/worker.js public/app.js",
+    "test:native": "node tests/native.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "playwright-core": "1.65.2",
+    "wrangler": "4.176.0",
+    "typescript": "5.9.3",
+    "pg": "8.23.1",
+    "esbuild": "0.28.2"
+  }
 }

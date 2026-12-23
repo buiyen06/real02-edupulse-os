@@ -6,14 +6,14 @@ const actions={
 function detect(rows){
  const alerts=[]
  for(const m of rows){
-  if(m.kind==='campaign'&&m.phone_rate<15&&m.spend>0)
+  if(m.kind==='campaign'&&m.leads>0&&m.phone_rate<15&&m.spend>0)
    alerts.push({level:'P0',text:`Ads #${m.key} · ${m.leads} Lead, lấy số ${m.phone_rate}%, chi ${m.spend} ₫. Có thể lệch tệp hoặc lời chào chưa phù hợp.`})
   if(m.kind==='sale'&&m.phone_rate>45&&m.close_rate<8&&m.minutes>45)
    alerts.push({level:'P1',text:`${m.key} · lấy số ${m.phone_rate}%, chốt ${m.close_rate}%, phản hồi ${m.minutes} phút. Cần xem lại tốc độ và tư vấn.`})
  }
- const topics=rows.filter(m=>m.kind==='topic').sort((a,b)=>b.leads-a.leads)
+ const topics=rows.filter(m=>m.kind==='topic'&&m.key!=='Khác').sort((a,b)=>b.leads-a.leads)
  const first=topics[0],last=topics.at(-1)
- if(first&&first.leads>=2*last.leads)
+ if(topics.length>=2&&first&&first.leads>=2*last.leads)
   alerts.push({level:'P2',text:`Organic · ${first.key} có ${first.leads} Inbox, ${last.key} có ${last.leads}.`})
  return alerts
 }
@@ -37,8 +37,8 @@ export async function analyze(facts,env={}){
  `CPL ${all.cpl??'—'} ₫ · ROAS ${all.roas??'—'} · phản hồi ${all.minutes??'—'} phút`]
  const alerts=detect(rows)
  const choices=await gemini(env,facts,alerts).catch(()=>null)
- alerts.forEach((a,i)=>a.action=actions[a.level][choices?.[i]==='B'?1:0])
- return {summary,alerts,engine:choices?'Gemini':'Deterministic'}
+ const findings=alerts.map((a,i)=>({...a,action:actions[a.level][choices?.[i]==='B'?1:0]}))
+ return {summary,alerts:findings,engine:choices?'Gemini':'Deterministic'}
 }
 export async function digest(facts,env){
  const {summary,alerts}=await analyze(facts,env)

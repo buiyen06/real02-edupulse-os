@@ -4,7 +4,13 @@ import {analyze,digest} from '../services/analyst.js'
 import {audit} from '../services/content.js'
 import {deliver} from '../services/telegram.js'
 const json=(data,headers)=>Response.json(data,{headers})
-const cookie=(token,age)=>({'Set-Cookie':'__Host-edu='+token+'; Max-Age='+age+'; Path=/; HttpOnly; Secure; SameSite=Lax'})
+const cookies=(session=null)=>{
+ const headers=new Headers()
+ for(const [name,value,age] of [['edu',session?.access_token,session?.expires_in],['refresh',session?.refresh_token,604800]]){
+  headers.append('Set-Cookie','__Host-'+name+'='+(value||'')+'; Max-Age='+(value?age:0)+'; Path=/; HttpOnly; Secure; SameSite=Lax')
+ }
+ return headers
+}
 export async function api(req,env){
  const url=new URL(req.url),path=url.pathname.slice(5)
  const post=req.method==='POST'
@@ -15,7 +21,8 @@ export async function api(req,env){
   await internal(req,env.INGEST_KEY)
   const kind=path.split('/')[1],batch=await input(req,kind==='ad-spend')
   if(!Array.isArray(batch)||!batch.length||batch.length>500)throw new Failure(400)
-  return json(await admin.rpc('ingest',{kind,batch}))
+  const result=await admin.rpc('ingest',{kind,batch})
+  return Response.json(result,{status:result.errors?207:200})
  }
  if(post&&(req.headers.get('Origin')!==url.origin||req.headers.get('X-Edu-CSRF')!=='1'))throw new Failure(403)
  const args=post?await input(req):{}
@@ -24,17 +31,30 @@ export async function api(req,env){
   const {email,password}=args
   if(typeof email!=='string'||typeof password!=='string')throw new Failure(400)
   const session=await repository(env).auth('token?grant_type=password',{email,password})
-  return json({ok:true},cookie(session.access_token,session.expires_in))
+  return json({ok:true},cookies(session))
  }
  const token=req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-edu=([^;]+)/)?.[1]
+ const refresh_token=req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-refresh=([^;]+)/)?.[1]
+ const renew=()=>repository(env).auth('token?grant_type=refresh_token',{refresh_token})
+ if(post&&path==='refresh'){
+  if(!refresh_token)throw new Failure(401)
+  try{return json({ok:true},cookies(await renew()))}
+  catch(e){if([400,401,403].includes(e.status))return Response.json({ok:false},{status:401,headers:cookies()});throw e}
+ }
+ if(post&&path==='logout'){
+  try{
+   let active=token
+   if(refresh_token)active=(await renew()).access_token
+   if(active&&active!==env.SERVICE_KEY)await repository(env,active).auth('logout?scope=local',{})
+   return json({ok:true},cookies())
+  }catch{return json({ok:false,revocation:'unverified'},cookies())}
+ }
+ if(!post&&path==='session'&&!token)return json(Boolean(refresh_token))
  if(!token||token===env.SERVICE_KEY)throw new Failure(401)
  const db=repository(env,token)
- if(post&&path==='logout'){
-  await db.auth('logout?scope=local',{}).catch(()=>{})
-  return json({ok:true},cookie('',0))
- }
  const [profile]=await db.read('profiles?select=id,role,sale,branch')
  if(!profile)throw new Failure(403)
+ if(!post&&path==='session')return json(true)
  const {id:actor_id,role,branch,sale}=profile
  const allow=(...roles)=>{if(!roles.includes(role))throw new Failure(403)}
  const q=url.searchParams
@@ -46,6 +66,11 @@ export async function api(req,env){
    allow('ceo','sales','branch_manager')
    return json(await db.read('leads?select=id,branch,phone,assignee_id,status,note,at&order=id.desc&limit=50&offset='+offset))
   }
+  if(path==='outbox'){allow('ceo');return json(await db.rpc('workflow',{op:path,args}))}
+  if(path==='orders'){
+   allow('ceo','branch_manager')
+   return json(await db.read('enrollments?select=id,lead_id,at&order=at.desc,id&limit=50&offset='+offset))
+  }
   if(path==='payments'){
    allow('ceo','branch_manager')
    return json(await db.read('payments?select=*,enrollments(lead_id)&order=at.desc,id&limit=50&offset='+offset))
@@ -56,22 +81,30 @@ export async function api(req,env){
   }
   throw new Failure(403)
  }
+ if(path==='payment'){
+  allow('ceo','branch_manager')
+  const {tx,order_id,vnd}=args
+  if(typeof tx!=='string'||typeof order_id!=='string'||!Number.isSafeInteger(vnd)||!vnd)throw new Failure(400)
+  return json(await db.rpc('record_payment',{tx,order_id,vnd}))
+ }
  if(path==='lead'){
   allow('sales')
   await db.rpc('care',{lid:args.id,stage:args.status,memo:args.note,number_text:args.phone||null})
   return json({ok:true})
  }
- if(['analyze','digest','settings','approve'].includes(path))allow('ceo')
- else if(['audit','schedule','posts'].includes(path))allow('ceo','marketing')
+ if(['analyze','digest','settings','approve','reconcile'].includes(path))allow('ceo')
+ else if(['audit','schedule','posts','revise'].includes(path))allow('ceo','marketing')
  else throw new Failure(403)
  if(path==='analyze')return json(await analyze(await db.rpc('fact_snapshot'),env))
  if(path==='audit'){
   if(!Number.isSafeInteger(args.id))throw new Failure(400)
   const [item]=await db.read('posts?select=body&id=eq.'+args.id)
   if(!item)throw new Failure(400)
+  args.original=item.body
   args.audit=audit(item.body)
  }
  if(path==='digest')args.payload=await digest(await db.rpc('fact_snapshot'),env)
+ if(!['digest','audit'].includes(path))return json(await db.rpc('workflow',{op:path,args}))
  const result=await admin.rpc('operate',{actor_id,op:path,args})
  if(path==='digest'&&result.state==='pending')result.state=await deliver(env,admin.rpc,result.id)
  return json(result)

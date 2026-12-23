@@ -20,6 +20,7 @@ try{
   let current
   await page.route('https://edu.test/**',async route=>{
    const path=new URL(route.request().url()).pathname
+   if(path==='/api/logout')return route.fulfill({json:{ok:true}})
    if(path==='/api/dashboard')return route.fulfill({json:current})
    if(path==='/api/analyze')return route.fulfill({json:await analyze(current)})
    if(path==='/api/leads')return route.fulfill({json:[{id:1,status:'new',branch:'HN',note:'',assignee_id:'HN1'}]})
@@ -40,11 +41,12 @@ try{
   for(current of snapshots){
    await page.goto('https://edu.test/')
    await check()
-   for(const key of ['leads','payments','posts','analyze','logout']){
+   for(const key of ['leads','payments','posts','analyze','home','outbox','logout']){
+    if(key==='home'&&current.role!=='ceo')continue
     const link=page.locator('[data-key="'+key+'"]')
     if(!await link.count())continue
     await link.click()
-    await page.waitForFunction(k=>k==='logout'?document.querySelector('#login'):document.querySelector('[aria-current=true]')?.dataset.key===k,key)
+    await page.waitForFunction(k=>k==='outbox'?document.querySelector('h1')?.textContent.includes('Telegram'):k==='logout'?document.querySelector('#login'):document.querySelector('[aria-current=true]')?.dataset.key===k,key)
     await page.waitForFunction(()=>!document.querySelector('[role=status]').textContent)
     await check()
    }

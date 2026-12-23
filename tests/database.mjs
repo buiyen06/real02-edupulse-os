@@ -8,7 +8,7 @@ export async function database(){
  await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
  create schema auth;grant usage on schema auth to authenticated;
  create table auth.users(id uuid primary key);
- create function auth.uid() returns uuid language sql as $$ select current_setting('app.uid',true)::uuid $$;`)
+ create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('app.uid',true),'')::uuid $$;`)
  for(const file of readdirSync('supabase/migrations').sort())await db.exec(readFileSync('supabase/migrations/'+file,'utf8'))
  for(const [i,role] of roles.entries()){
   await db.query('insert into auth.users values ($1)',[uid(i)])

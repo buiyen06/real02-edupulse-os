@@ -15,16 +15,16 @@ Nguồn chính là PDF Dự án thực chiến #02 (Capstone 4–5 ngày), mục
 
 |Vai trò|Dòng và cột đọc|Thao tác theo thứ tự|Cấm|
 |---|---|---|---|
-|ceo|HN, HCM, DN, toàn phễu, học viên, Sale, chi phí, thu và hoàn|kiểm chất lượng → so nguồn và Sale → chạy chẩn đoán → cấu hình bật gửi và gửi ngay → duyệt và hẹn bài|xóa giao dịch, lịch sử|
-|branch_manager|chỉ cơ sở trong hồ sơ, kể cả học viên, tiền, chi phí, từng Sale|đối chiếu phễu → tìm Sale yếu → kiểm đăng ký và tiền từng tháng|dữ liệu cơ sở khác, cấu hình toàn hệ thống|
+|ceo|HN, HCM, DN, toàn phễu, học viên, Sale, chi phí, thu và hoàn|ghi thu và hoàn → kiểm chất lượng → so nguồn và Sale → chạy chẩn đoán → cấu hình bật gửi và gửi ngay → duyệt và hẹn bài|xóa giao dịch, lịch sử|
+|branch_manager|chỉ cơ sở trong hồ sơ, kể cả học viên, tiền, chi phí, từng Sale|đối chiếu phễu → tìm Sale yếu → kiểm đăng ký và tiền từng tháng, ghi thu và hoàn trong cơ sở|dữ liệu cơ sở khác, cấu hình toàn hệ thống|
 |sales|chỉ Lead có assignee_id của mình và KPI cá nhân, gồm SĐT, trạng thái, ghi chú|mở danh sách → ghi chú → new → phone_captured → trial_booked → enrolled hoặc lost|Lead khác, chi phí, tổng thu cơ sở|
 |marketing|tổng ẩn danh theo nguồn, chiến dịch, tuyến bài và nội dung|so nguồn → soạn → kiểm định → chờ CEO duyệt → chọn lịch ba trang → xem xếp hạng|tên, điện thoại, ghi chú, thu chi tiết, tự duyệt|
 
 ## Quy ước tính (giả định kỹ thuật)
 
-90 ngày lịch Việt Nam tính cả hôm nay. Cohort theo ngày Lead đầu tiên, nhóm theo cơ sở, nguồn, chiến dịch hoặc Sale. L là số Lead duy nhất, P có điện thoại hợp lệ, T từng đặt lịch, E đã đăng ký, kể cả hoàn sau đó. Đếm mốc đã đạt dù đã lost. Tỷ lệ phần trăm lần lượt 100P/L, 100T/P, 100E/T, thêm 100E/P và 100E/L. Phản hồi là trung bình phút phản hồi đầu có dữ liệu. So 7 ngày gần nhất với 7 ngày liền trước, chênh tuyệt đối.
+90 ngày lịch Việt Nam tính cả hôm nay. Cohort theo ngày Lead đầu tiên, nhóm theo cơ sở, nguồn, chiến dịch hoặc Sale. L là số Lead duy nhất, P có điện thoại hợp lệ, T từng đặt lịch, E đã đăng ký, kể cả hoàn sau đó. Đếm mốc đã đạt dù đã lost. Tỷ lệ phần trăm lần lượt 100P/L, 100T/P, 100 × số đăng ký đã từng hẹn/T, thêm 100E/P và 100E/L. Phản hồi là trung bình phút phản hồi đầu có dữ liệu. So 7 ngày gần nhất với 7 ngày liền trước, chênh tuyệt đối và 100 × chênh lệch/tuần trước, trả null nếu tuần trước bằng 0.
  
-Cùng kỳ, cơ sở và nguồn Ads có chi S, CPL=S/L, Cost per Phone=S/P, Cost per Enrollment=S/E, ROAS=thực thu được quy nguồn Ads/S. Không lấy Organic làm mẫu số. Mẫu số 0 hoặc chi phí không xác định trả null. Tiền theo ngày giao dịch độc lập cohort. Hiển thị thu dương, hoàn là độ lớn, thực thu bằng thu trừ hoàn. Ví dụ 2 triệu chi, 100/50/25/10 và 6 triệu ròng cho CPL 20.000, CPP 40.000, CPE 200.000, ROAS 3.
+Cùng kỳ, cơ sở và nguồn Ads có chi S, CPL=S/L, Cost per Phone=S/P, Cost per Enrollment=S/E, ROAS dòng tiền = (thu Ads trong kỳ − độ lớn khoản hoàn Ads trong kỳ)/S. Không lấy Organic làm mẫu số. Mẫu số 0 hoặc chi phí không xác định trả null. Tiền theo ngày giao dịch độc lập cohort. Hiển thị thu dương, hoàn là độ lớn, thực thu bằng thu trừ hoàn. Ví dụ 2 triệu chi, 100/50/25/10 và 6 triệu ròng cho CPL 20.000, CPP 40.000, CPE 200.000, ROAS 3.
 
 ## Kiến trúc và tiêu chí nghiệm thu
 
@@ -40,3 +40,15 @@ Worker và assets cùng origin, Cron theo UTC, Supabase Free riêng. Chỉ dùng
 |M2 digest|gửi ngay và cuối ngày vào nhóm thử được phép, kiểm 429, timeout, crash trước/sau gửi và uncertain|
 |M3 sau V1 có dữ liệu|migration tăng tiến, giữ nguyên số đơn và tổng tiền. Cùng người 100%, khác người ngày 6 và đúng 14 ngày 40/60, quá 1 giây 0/100. So hai cột Tự chốt và Đồng khai thác, cả ca HN → HCM. Đo EXPLAIN (ANALYZE, BUFFERS) và p50/p95 20 API mỗi phía cho phễu cơ sở 90 ngày, 9 Sale, dòng tiền tháng, cùng dữ liệu, không reset|
 |M4|chạy lại trên Production sandbox, xác thực Telegram thật. 390×844 và 1440×900 không tràn ngang, ảnh lỗi hay lỗi console, ô nhập ≥16px, nút ≥40px, link phụ ≥32px. Mỗi file ≤450 dòng, trần 500. Báo cáo, bốn tag, tài khoản chuyển riêng, video thật 4–6 phút đủ năm luồng|
+
+## Quyết định V1 còn chờ xác nhận của khách hàng
+
+- Chấp nhận đăng ký trực tiếp sau khi có SĐT. Không tự tạo hẹn. E gồm mọi đăng ký và direct_enrollments là phần chưa từng hẹn. Tỷ lệ chốt trên hẹn chỉ tính người từng có hẹn. Chưa mở đăng ký vô danh.
+- CEO và quản lý cơ sở được ghi thu, hoàn bằng mã giao dịch duy nhất. Sale chỉ ghi nhận đăng ký. Marketing xem chi phí và thực thu Ads tổng hợp, không xem sổ hay định danh. Chưa thu thập tên thật. Ghi chú là PII.
+- Bảng cohort lấy Lead có lần chạm đầu trong kỳ, đếm các mốc đã đạt. ROAS là chỉ số dòng tiền theo ngày giao dịch, có thể âm. Không suy ra lợi nhuận hay ROAS cohort. Chi dương không có thu trả 0, chi bằng 0 hoặc không rõ trả null. Ads chưa gắn chiến dịch không tự phân bổ chi phí. Tổng theo chiến dịch gồm UNATTRIBUTED_ADS. Đối chiếu bằng cộng tử và mẫu riêng.
+- Taxonomy Organic gồm Lộ trình thực tế, Trực diện, Khác. P0 cần chi dương và tỷ lệ lấy số dưới 15%. P1 cần lấy số trên 45%, chốt trên số dưới 8% và phản hồi trên 45 phút. P2 cần hai tuyến xác định với chênh lệch ít nhất hai lần. Phân tích dùng tỷ lệ SQL đã làm tròn. Gemini chỉ được chọn A hoặc B cho mỗi cảnh báo.
+- Chặn trùng phút trên cùng Fanpage. Khi có xung đột hủy cả yêu cầu lên lịch. CEO đối soát uncertain bằng mã tin đã xác minh hoặc xác nhận không có tin. Không tự gửi lại khi chưa rõ kết quả.
+
+## Biên CR-01 cho Mốc 3
+
+Chỉ chuẩn bị bằng chứng ở V1. Cơ sở sở hữu PII và người đang chăm sóc không tự thay đổi theo lần chốt. Dự kiến doanh thu kế toán vào cơ sở chốt, credit là báo cáo riêng, không cộng thêm vào tiền thực thu. Chọn lần khai thác hợp lệ sớm nhất có bằng chứng trong [thời điểm chốt − 336 giờ, thời điểm chốt]. Khác người chia 40/60, cùng người, thiếu chủ hoặc quá hạn thì 100% cho người chốt. Không suy diễn chủ từ assignee hiện tại. Thiếu người chốt cần đối soát riêng. Đề xuất tính 40% trên số ròng lũy kế từng đơn, bỏ phần lẻ về 0, người chốt nhận phần còn lại. Mỗi giao dịch lấy chênh lệch số lũy kế trước và sau, hoàn đảo theo cùng tỷ lệ. Chưa thay đổi báo cáo V1 hay backfill credit.

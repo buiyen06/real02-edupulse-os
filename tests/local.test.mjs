@@ -1,3 +1,4 @@
+import {regression} from './remediation.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {database,login,facts,rows,uid} from './database.mjs'
@@ -18,6 +19,7 @@ test('Worker login cookie and CSRF',async t=>{
 test('Core V1 on PostgreSQL',async t=>{
  const db=await database()
  t.after(()=>db.close())
+ await t.test('M2 regression',()=>regression(db))
  const query=q=>rows(db,q)
  const count=async from=>Number((await query('select count(*) n from '+from))[0].n)
  await t.test('Quality and attribution of alerts',async()=>{
@@ -28,7 +30,8 @@ test('Core V1 on PostgreSQL',async t=>{
   await login(db,0)
   const f=await facts(db),q=f.quality
   console.log(q)
-  assert.equal(q.received,seed.conversations.length+seed.spend.length)
+  assert.equal(q.received,seed.conversations.length)
+  assert.equal(f.spend_quality.received,seed.spend.length)
   assert.ok(q.extracted>0&&q.merged>0&&q.errors===45)
   assert.ok(await count('leads')>=5000&&await count('enrollments')>=1200)
   const a=await analyze(f)
