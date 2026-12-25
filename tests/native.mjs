@@ -1,3 +1,4 @@
+import {readdirSync,readFileSync} from 'node:fs'
 import {regression} from './remediation.mjs'
 // Local QA only. Clone the migrated fixture once per concurrency run.
 import assert from 'node:assert/strict'
@@ -20,6 +21,14 @@ const sample={sender:'qa',branch:'HN',assignee_id:'HN1',event_id:'qa',text:'(098
 const send=(c,r)=>one(c,"select ingest('conversations',$1) result",[JSON.stringify([r])])
 try{
  console.log(name,await one(a,'select version()'))
+ // Only upgrade the private clone of the M2 fixture. Never touch the source.
+ const v=await one(a,"select to_regprocedure('public.close_enrollment(text,bigint,text,timestamptz)') as fn")
+ if(!v.fn){
+  for(const file of readdirSync('supabase/migrations').sort().filter(f=>f>='0010')){
+   await a.query(readFileSync('supabase/migrations/'+file,'utf8'))
+  }
+ }
+ assert.ok((await one(a,"select to_regprocedure('public.report_model(text)') as fn")).fn)
  await a.query("set role anon")
  await assert.rejects(a.query('select fact_snapshot()'),{code:'42501'})
  await a.query('reset role')

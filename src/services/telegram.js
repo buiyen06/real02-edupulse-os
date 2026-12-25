@@ -24,8 +24,8 @@ export async function deliver(env,rpc,id){
  }catch{}
  return rpc('delivery',{op,args})
 }
-export async function cron(env,rpc){
+export async function cron(env,rpc,scheduledTime){
  const daily=await rpc('tick',{})
- if(daily)await rpc('delivery',{op:'enqueue',args:{id:daily.id,payload:await digest(daily.facts,env)}})
+ if(daily)await rpc('delivery',{op:'enqueue',args:{id:daily.id,scheduled_at:scheduledTime?new Date(scheduledTime).toISOString():null,payload:await digest(daily.facts,env)}})
  await deliver(env,rpc)
 }

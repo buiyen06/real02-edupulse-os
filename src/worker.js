@@ -17,6 +17,6 @@ export default {
   return safe
  },
  async scheduled(event,env){
-  if(env.SERVICE_KEY&&env.SUPABASE_URL)await cron(env,repository(env,env.SERVICE_KEY).rpc)
+  if(env.SERVICE_KEY&&env.SUPABASE_URL)await cron(env,repository(env,env.SERVICE_KEY).rpc,event.scheduledTime)
  }
 }

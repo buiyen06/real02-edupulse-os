@@ -59,9 +59,11 @@ test('Cross-check, fault injection and window boundaries',async t=>{
   await rpc('delivery',{op:'claim',args:{id:'b'}})
   await db.exec("update telegram_outbox set available=now()-interval '1 hour';select tick()")
   assert.equal(await one("select state from telegram_outbox where id='b'"),'uncertain')
-  await enqueue('c')
+  const scheduled='2026-12-25T13:00:00Z'
+  await rpc('delivery',{op:'enqueue',args:{id:'c',payload:'test',scheduled_at:scheduled}})
   globalThis.fetch=async()=>Response.json({ok:true,result:{message_id:12}})
   assert.equal(await deliver(env,rpc,'c'),'sent')
   assert.equal(await deliver(env,rpc,'c'),'unclaimed')
+  assert.ok(await one("select confirmed_at>=queued_at and scheduled_at='2026-12-25T13:00:00Z' from telegram_outbox where id='c'"))
  }finally{globalThis.fetch=old}
 })

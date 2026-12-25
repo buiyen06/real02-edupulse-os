@@ -1,6 +1,6 @@
 import {esc,time,cards,table} from './components.js'
 const app=document.querySelector('#app'),nav=document.querySelector('nav'),notice=document.querySelector('[role=status]')
-let data,page='home',offset=0
+let data,page='home',offset=0,pendingOrder=''
 const button=(key,title,id='')=>`<button type="button" data-key="${key}" data-id="${id}" aria-current="${key===page}">${title}</button>`
 async function api(path,body=undefined,retry=true){
  const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Edu-CSRF':'1'},body:JSON.stringify(body)})
@@ -13,6 +13,7 @@ async function api(path,body=undefined,retry=true){
  return r.json()
 }
 function login(){
+ pendingOrder=''
  data=null
  nav.replaceChildren()
  app.innerHTML='<form id="login"><h1>Đăng nhập</h1><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required></label><button>Đăng nhập</button></form>'
@@ -39,11 +40,22 @@ function home(){
 async function list(){
  const rows=await api(page+'?offset='+offset)
  let html='<h1>'+(page==='leads'?'Chăm sóc Lead':'Giao dịch học phí')+'</h1>'
- if(page==='outbox')return '<h1>Đối soát Telegram</h1>'+table(rows,{id:'Mã gửi',state:'Trạng thái',attempts:'Lần thử',message_id:'Mã tin'})+
+ if(page==='outbox')return '<h1>Đối soát Telegram</h1>'+table(rows.map(r=>({...r,cron:r.scheduled_at?time(r.scheduled_at):'—',confirmed:r.confirmed_at?time(r.confirmed_at):'—'})),{cron:'Lịch Cron (VN)',confirmed:'Xác nhận (VN)',id:'Mã gửi',state:'Trạng thái',attempts:'Lần thử',message_id:'Mã tin'})+
  rows.filter(r=>r.state==='uncertain').map(r=>'<form data-op="reconcile"><label>Mã gửi<input name="job" readonly value="'+esc(r.id)+'"></label><label>Mã tin đã xác minh<input name="message_id" pattern="[1-9][0-9]*" required></label><button>Xác nhận đã gửi</button></form>').join('')
+ if(page==='leads'&&data.role==='ceo'){
+  const eligible=rows.filter(l=>l.phone&&['phone_captured','trial_booked'].includes(l.status))
+  const sales=data.metrics.filter(m=>m.kind==='sale')
+  if(eligible.length)html+='<form data-op="enroll"><h2>Xác nhận chốt đơn</h2><p>Chỉ CEO được chốt liên cơ sở. Hồ sơ liên hệ vẫn thuộc cơ sở ban đầu.</p>'+
+   '<label>Lead trên trang này<select required name="lead_id"><option value="">Chọn mã Lead</option>'+
+   eligible.map(l=>'<option value="'+l.id+'">#'+l.id+' · '+esc(l.branch)+' · '+esc(l.assignee_id)+'</option>').join('')+'</select></label>'+
+   '<label>Sale chốt<select required name="closer_id"><option value="">Chọn Sale</option>'+
+   sales.map(m=>'<option>'+esc(m.key)+'</option>').join('')+'</select></label>'+
+   '<label>Mã đăng ký<input name="order_id" required maxlength="100" value="EDU-'+crypto.randomUUID()+'"></label>'+
+   '<button>Xác nhận đăng ký</button></form>'
+ }
  if(page==='payments'){
   const orders=await api('orders')
-  html+='<form data-op="payment"><label>Mã đăng ký<input required name="order_id"></label><label>Số tiền VND (âm để hoàn)<input type="number" required name="vnd"></label><input type="hidden" name="tx" value="'+crypto.randomUUID()+'"><button>Ghi giao dịch</button></form><h2>Đăng ký</h2>'+table(orders,{id:'Mã đơn',lead_id:'Lead'})+'<h2>Thu và hoàn</h2>'
+  html+='<form data-op="payment"><label>Mã đăng ký<input required name="order_id" value="'+esc(pendingOrder)+'"></label><label>Số tiền VND (âm để hoàn)<input type="number" required name="vnd"></label><input type="hidden" name="tx" value="'+crypto.randomUUID()+'"><button>Ghi giao dịch</button></form><h2>Đăng ký</h2>'+table(orders.map(o=>({...o,closed:time(o.at),capture:o.phone_captured_at?time(o.phone_captured_at):'—',credit:o.split_applied?'40% / 60%':'100%'})),{id:'Mã đơn',lead_id:'Lead',closing_branch:'Cơ sở chốt',lead_owner_id:'Khai thác',closing_sale_id:'Sale chốt',capture:'Lấy số',closed:'Chốt',credit:'Ghi nhận'})+'<h2>Thu và hoàn</h2>'
  }
  if(page==='payments')html+=table(rows.map(x=>({...x,date:time(x.at),lead:x.enrollments?.lead_id})),{id:'Mã',enrollment_id:'Đơn',lead:'Lead',date:'Giờ Việt Nam',amount:'Số tiền ₫'})
  else if(data.role!=='sales')html+=table(rows,{id:'Lead',branch:'Cơ sở',assignee_id:'Sale',phone:'SĐT',status:'Trạng thái',note:'Ghi chú'})
@@ -109,10 +121,19 @@ document.addEventListener('submit',e=>{
  run(async()=>{
   /** @type {Record<string,any>} */
   const args=Object.fromEntries(new FormData(f))
+  if(args.lead_id)args.lead_id=Number(args.lead_id)
   if(args.vnd)args.vnd=Number(args.vnd)
   if(args.id)args.id=Number(args.id)
   if(args.at)args.at+=':00+07:00'
-  await api(f.dataset.op||'login',args)
+  const result=await api(f.dataset.op||'login',args)
+  if(f.dataset.op==='enroll'){
+   pendingOrder=result.id
+   page='payments'
+   offset=0
+   await render()
+   return 'Đã chốt '+result.id+' · '+(result.split_applied?'40% '+result.lead_owner_id+' / 60% ':'100% ')+result.closing_sale_id
+  }
+  if(f.dataset.op==='payment')pendingOrder=''
   if(f.id==='login')page='home'
   await render()
  })
@@ -133,7 +154,7 @@ document.addEventListener('click',e=>{
   if(key==='settings')await api(key,{enabled:!data.enabled})
   else if(['audit','approve'].includes(key))await api(key,{id:Number(id)})
   else if(key==='next'||key==='prev')offset+=key==='next'?50:-50
-  else{page=key;offset=0}
+  else{page=key;offset=0;pendingOrder=''}
   await render()
  })
 })

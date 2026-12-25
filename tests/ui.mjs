@@ -23,7 +23,13 @@ try{
    if(path==='/api/logout')return route.fulfill({json:{ok:true}})
    if(path==='/api/dashboard')return route.fulfill({json:current})
    if(path==='/api/analyze')return route.fulfill({json:await analyze(current)})
-   if(path==='/api/leads')return route.fulfill({json:[{id:1,status:'new',branch:'HN',note:'',assignee_id:'HN1'}]})
+   if(path==='/api/leads')return route.fulfill({json:[{id:1,status:'phone_captured',phone:'0990000001',branch:'HN',note:'',assignee_id:'HN1'}]})
+   if(path==='/api/enroll'){
+    const data=route.request().postDataJSON()
+    assert.equal(data.lead_id,1)
+    assert.equal(data.closer_id,'HCM1')
+    return route.fulfill({json:{id:data.order_id,lead_owner_id:'HN1',closing_sale_id:'HCM1',split_applied:true}})
+   }
    if(path.startsWith('/api/'))return route.fulfill({json:[]})
    const file=path==='/'?'/index.html':path
    const type={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml'}[file.split('.').pop()]
@@ -49,6 +55,17 @@ try{
     await page.waitForFunction(k=>k==='outbox'?document.querySelector('h1')?.textContent.includes('Telegram'):k==='logout'?document.querySelector('#login'):document.querySelector('[aria-current=true]')?.dataset.key===k,key)
     await page.waitForFunction(()=>!document.querySelector('[role=status]').textContent)
     await check()
+    if(key==='leads'&&current.role==='ceo'){
+     await page.selectOption('[name=lead_id]','1')
+     await page.selectOption('[name=closer_id]','HCM1')
+     const order=await page.inputValue('[name=order_id]')
+     await page.click('[data-op=enroll] button')
+     await page.waitForSelector('[data-op=payment]')
+     assert.equal(await page.inputValue('[name=order_id]'),order)
+     await check()
+     await page.click('[data-key=home]')
+     await page.waitForFunction(()=>!document.querySelector('[role=status]').textContent)
+    }
    }
   }
   console.log(width,roles)

@@ -35,7 +35,16 @@ test('Live sandbox Worker and Supabase REST boundaries',async t=>{
    const f=await dashboard.json()
    assert.equal(f.role,role)
    assert.deepEqual(f,await direct.json())
+   if(role!=='ceo'){
+    await denied(await rest('rpc/executive_report',{section:'sale'}))
+    await denied(await api('outbox'))
+   }
    if(role==='ceo'){
+    for(const section of ['branch','sale','cash']){
+     const r=await rest('rpc/executive_report',{section})
+     assert.equal(r.status,200)
+     assert.deepEqual(await r.json(),section==='cash'?f.cash:f.metrics.filter(x=>x.kind===section))
+    }
     assert.deepEqual(f.metrics.filter(m=>m.kind==='branch').map(m=>m.key).sort(),['DN','HCM','HN'])
     const report=await (await api('analyze',{})).json(),expected=await analyze(f)
     assert.deepEqual(report.summary,expected.summary)

@@ -72,7 +72,7 @@ export async function api(req,env){
   if(path==='outbox'){allow('ceo');return json(await db.rpc('workflow',{op:path,args}))}
   if(path==='orders'){
    allow('ceo','branch_manager')
-   return json(await db.read('enrollments?select=id,lead_id,at&order=at.desc,id&limit=50&offset='+offset))
+   return json(await db.read('enrollments?select=id,lead_id,at,closing_branch,closing_sale_id,lead_owner_id,phone_captured_at,split_applied&order=at.desc,id&limit=50&offset='+offset))
   }
   if(path==='payments'){
    allow('ceo','branch_manager')
@@ -93,7 +93,9 @@ export async function api(req,env){
  if(path==='enroll'){
   allow('ceo','branch_manager','sales')
   const {order_id,lead_id,closer_id,closed_at}=args
-  if(typeof order_id!=='string'||!Number.isSafeInteger(lead_id)||typeof closer_id!=='string')throw new Failure(400)
+  if(typeof order_id!=='string'||!Number.isSafeInteger(lead_id)||lead_id<1||typeof closer_id!=='string')throw new Failure(400)
+  if(role!=='ceo'&&closed_at!=null||role==='sales'&&sale!==closer_id)throw new Failure(403)
+  if(closed_at!=null&&(typeof closed_at!=='string'||!Number.isFinite(Date.parse(closed_at))||Date.parse(closed_at)>Date.now()))throw new Failure(400)
   return json(await db.rpc('close_enrollment',{order_id,lid:lead_id,closer_id,closed_at:closed_at||null}))
  }
  if(path==='lead'){
